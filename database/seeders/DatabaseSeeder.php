@@ -19,7 +19,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Admin', 'email' => 'admin@fastmonitor.test', 'role' => 'admin'],
             ['name' => 'Keyla', 'email' => 'keyla@fastmonitor.test', 'role' => 'leader'],
             ['name' => 'Rafi', 'email' => 'rafi@fastmonitor.test', 'role' => 'leader'],
-            ['name' => 'Noval', 'email' => 'noval@fastmonitor.test', 'role' => 'pic'],
+            ['name' => 'Noval', 'email' => 'noval@fastmonitor.test', 'role' => 'pic_konten'],
+            ['name' => 'Dewi', 'email' => 'dewi@fastmonitor.test', 'role' => 'pic_artikel'],
+            ['name' => 'Bagas', 'email' => 'bagas@fastmonitor.test', 'role' => 'pic_iklan'],
+            ['name' => 'Sari', 'email' => 'sari@fastmonitor.test', 'role' => 'pic_video'],
         ];
 
         foreach ($users as $user) {

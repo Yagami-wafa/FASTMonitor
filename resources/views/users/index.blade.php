@@ -39,7 +39,7 @@
                         <td class="px-3 py-2">
                             <select name="role" form="user-{{ $user->id }}" class="rounded border-slate-300 text-xs">
                                 @foreach ($roles as $role)
-                                    <option value="{{ $role->value }}" @selected($user->role === $role)>{{ $role->label() }}</option>
+                                    <option value="{{ $role->value }}" title="{{ $role->description() }}" @selected($user->role === $role)>{{ $role->label() }}</option>
                                 @endforeach
                             </select>
                         </td>
@@ -77,9 +77,10 @@
     <div class="mt-6 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
         <h2 class="font-semibold text-slate-800">Matriks hak akses</h2>
         <ul class="mt-2 list-disc space-y-1 pl-5">
-            <li><strong>Admin/Manager</strong> — lihat semua jadwal, kelola pengguna, laporan &amp; audit log.</li>
-            <li><strong>Team Leader</strong> — lihat semua jadwal, assign PIC, edit/hapus jadwal.</li>
-            <li><strong>PIC</strong> — hanya melihat &amp; mengubah status tugas miliknya, upload bukti tayang.</li>
+            @foreach ($roles as $role)
+                <li><strong>{{ $role->label() }}</strong> — {{ $role->description() }}</li>
+            @endforeach
         </ul>
+        <p class="mt-2 text-xs text-slate-400">Hak edit jadwal, status, dan bukti tayang mengikuti tipe konten yang dimiliki role. PIC tanpa akses ke suatu tipe tidak melihat menu tipe tersebut.</p>
     </div>
 @endsection

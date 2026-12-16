@@ -25,7 +25,7 @@
             <label class="block text-xs text-slate-500">Jenis</label>
             <select name="jenis" class="rounded border-slate-300 text-sm">
                 <option value="">Semua</option>
-                @foreach (\App\Enums\ContentType::cases() as $type)
+                @foreach (auth()->user()->role->types() as $type)
                     <option value="{{ $type->value }}" @selected(request('jenis') === $type->value)>{{ $type->shortLabel() }}</option>
                 @endforeach
             </select>

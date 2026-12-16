@@ -29,7 +29,7 @@
     <td>
         <div class="flex flex-col gap-1">
             @foreach ($item->statuses() as $column => $status)
-                @php $editable = auth()->user()->seesAllContent() || $item->pic === auth()->user()->name; @endphp
+                @php $editable = auth()->user()->canEditItem($item); @endphp
                 <form method="POST" action="{{ route('items.status', $item) }}">
                     @csrf
                     <input type="hidden" name="column" value="{{ $column }}">
@@ -58,7 +58,7 @@
     </td>
     <td class="text-right">
         <div class="flex flex-col items-end gap-1">
-            @if (auth()->user()->canManageSchedule())
+            @if (auth()->user()->canEditItem($item))
                 <a href="{{ route('schedule.edit', [$item->type->value, $item]) }}" class="text-xs text-indigo-600 hover:underline">Edit</a>
             @endif
             <details class="relative">

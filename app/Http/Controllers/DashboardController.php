@@ -41,8 +41,7 @@ class DashboardController extends Controller
 
     public function myTasks(Request $request): View
     {
-        $items = ContentItem::query()
-            ->where('pic', $request->user()->name)
+        $items = Monitor::visibleItems($request->user())
             ->orderBy('scheduled_date')
             ->orderBy('type')
             ->get()

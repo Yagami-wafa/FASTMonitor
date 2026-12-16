@@ -10,7 +10,7 @@
                 {{ $from }} s/d {{ $to }} · deadline {{ $type->deadline() }}
             </p>
         </div>
-        @if (auth()->user()->canManageSchedule())
+        @if (auth()->user()->canAccessType($type))
             <a href="{{ route('schedule.create', $type->value) }}" class="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800">
                 + Tambah Jadwal
             </a>

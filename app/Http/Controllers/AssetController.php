@@ -15,7 +15,7 @@ class AssetController extends Controller
     public function store(Request $request, ContentItem $item): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->seesAllContent() || $item->pic === $user->name, 403);
+        abort_unless($user->canEditItem($item), 403);
 
         $data = $request->validate([
             'label' => ['nullable', 'string', 'max:255'],
@@ -43,7 +43,7 @@ class AssetController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user->canManageSchedule() || $asset->uploaded_by === $user->id,
+            $user->canEditItem($asset->contentItem) || $asset->uploaded_by === $user->id,
             403
         );
 

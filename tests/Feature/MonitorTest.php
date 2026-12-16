@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\ContentType;
+use App\Enums\Role;
 use App\Enums\WorkflowStatus;
 use App\Models\ActivityLog;
 use App\Models\ContentItem;
+use App\Models\Keyword;
 use App\Models\User;
+use App\Notifications\TaskReminder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class MonitorTest extends TestCase
@@ -25,17 +29,17 @@ class MonitorTest extends TestCase
         $this->get('/')->assertRedirect('/login');
     }
 
-    public function test_pic_can_only_see_their_own_tasks(): void
+    public function test_pic_sees_the_whole_stream_they_own(): void
     {
-        $pic = User::factory()->create(['name' => 'Noval']);
-        $this->item(['pic' => 'Noval']);
-        $this->item(['pic' => 'Rafi']);
+        $pic = User::factory()->role(Role::PicArtikel)->create(['name' => 'Dewi']);
+        $this->item(['title' => 'Artikel Noval', 'pic' => 'Noval', 'scheduled_date' => today()]);
+        ContentItem::factory()->ofType(ContentType::Video)->create(['title' => 'Video Sari', 'pic' => 'Sari', 'scheduled_date' => today()]);
 
         $this->actingAs($pic)
             ->get(route('tasks.mine'))
             ->assertOk()
-            ->assertSee('Noval')
-            ->assertDontSee('Rafi');
+            ->assertSee('Artikel Noval')
+            ->assertDontSee('Video Sari');
     }
 
     public function test_status_change_is_logged_and_completes_item(): void
@@ -61,22 +65,67 @@ class MonitorTest extends TestCase
         ]);
     }
 
-    public function test_pic_cannot_change_status_of_another_pics_task(): void
+    public function test_pic_cannot_change_status_of_a_type_their_role_does_not_own(): void
     {
-        $pic = User::factory()->create(['name' => 'Noval']);
-        $item = $this->item(['pic' => 'Rafi']);
+        $videoPic = User::factory()->role(Role::PicVideo)->create(['name' => 'Sari']);
+        $item = $this->item(['pic' => 'Noval']);
 
-        $this->actingAs($pic)
+        $this->actingAs($videoPic)
             ->post(route('items.status', $item), ['column' => 'design_status', 'status' => 'SUDAH'])
             ->assertForbidden();
     }
 
-    public function test_pic_cannot_open_schedule_editor(): void
+    public function test_pic_owns_every_row_of_their_stream(): void
     {
-        $pic = User::factory()->create(['name' => 'Noval']);
+        $artikelPic = User::factory()->role(Role::PicArtikel)->create(['name' => 'Dewi']);
         $item = $this->item(['pic' => 'Noval']);
 
-        $this->actingAs($pic)->get(route('schedule.edit', ['artikel', $item]))->assertForbidden();
+        $this->actingAs($artikelPic)
+            ->post(route('items.status', $item), ['column' => 'design_status', 'status' => 'SUDAH'])
+            ->assertRedirect();
+
+        $this->assertSame('SUDAH', $item->refresh()->design_status);
+    }
+
+    public function test_pic_cannot_open_the_editor_of_another_stream(): void
+    {
+        $videoPic = User::factory()->role(Role::PicVideo)->create(['name' => 'Sari']);
+        $item = $this->item(['pic' => 'Noval']);
+
+        $this->actingAs($videoPic)->get(route('schedule.edit', ['artikel', $item]))->assertForbidden();
+    }
+
+    public function test_pic_can_edit_their_own_stream_schedule(): void
+    {
+        $artikelPic = User::factory()->role(Role::PicArtikel)->create(['name' => 'Dewi']);
+        $item = $this->item(['pic' => 'Noval']);
+
+        $this->actingAs($artikelPic)->get(route('schedule.edit', ['artikel', $item]))->assertOk();
+        $this->actingAs($artikelPic)->get(route('schedule.index', 'artikel'))->assertOk();
+        $this->actingAs($artikelPic)->get(route('schedule.index', 'video'))->assertForbidden();
+    }
+
+    public function test_pic_only_sees_their_own_content_streams(): void
+    {
+        $videoPic = User::factory()->role(Role::PicVideo)->create(['name' => 'Sari']);
+        ContentItem::factory()->ofType(ContentType::Video)->create(['title' => 'Video Sari']);
+        $this->item(['title' => 'Artikel Dewi']);
+
+        $this->actingAs($videoPic)
+            ->get(route('tasks.mine'))
+            ->assertOk()
+            ->assertSee('Video Sari')
+            ->assertDontSee('Artikel Dewi');
+    }
+
+    public function test_admin_reaches_every_stream(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Admin']);
+
+        foreach (ContentType::cases() as $type) {
+            $this->actingAs($admin)->get(route('schedule.index', $type->value))->assertOk();
+            $this->actingAs($admin)->get(route('schedule.create', $type->value))->assertOk();
+        }
     }
 
     public function test_video_code_is_generated_sequentially(): void
@@ -125,7 +174,7 @@ class MonitorTest extends TestCase
     public function test_prompt_generator_uses_bank_keywords(): void
     {
         $admin = User::factory()->admin()->create();
-        \App\Models\Keyword::factory()->create(['bank' => 'RN001', 'keyword' => 'pajak progresif']);
+        Keyword::factory()->create(['bank' => 'RN001', 'keyword' => 'pajak progresif']);
 
         $this->actingAs($admin)
             ->postJson(route('keywords.prompt'), ['theme' => 'Perpajakan', 'bank' => 'RN001', 'type' => 'artikel'])
@@ -135,7 +184,7 @@ class MonitorTest extends TestCase
 
     public function test_reminder_command_sends_only_for_incomplete_items(): void
     {
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
 
         $pic = User::factory()->create(['name' => 'Noval']);
         $this->item(['pic' => 'Noval', 'scheduled_date' => today()]);
@@ -143,6 +192,6 @@ class MonitorTest extends TestCase
 
         $this->artisan('monitor:remind', ['--stage' => 'today'])->assertSuccessful();
 
-        \Illuminate\Support\Facades\Notification::assertSentTo($pic, \App\Notifications\TaskReminder::class, 1);
+        Notification::assertSentTo($pic, TaskReminder::class, 1);
     }
 }

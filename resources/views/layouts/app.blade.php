@@ -14,17 +14,16 @@
         @auth
             <nav class="flex flex-wrap items-center gap-1 text-sm">
                 @php
-                    $links = [
-                        ['dashboard', 'Dashboard'],
-                        ['calendar', 'Kalender'],
-                        ['tasks.mine', 'Tugas Saya'],
-                        ['schedule.index', 'Artikel', ['type' => 'artikel']],
-                        ['schedule.index', 'Iklan', ['type' => 'iklan']],
-                        ['schedule.index', 'Video', ['type' => 'video']],
-                        ['reports.index', 'Laporan'],
-                        ['audit.index', 'Audit Log'],
-                        ['keywords.index', 'Keyword'],
-                    ];
+                    $role = auth()->user()->role;
+                    $links = [['dashboard', 'Dashboard'], ['calendar', 'Kalender'], ['tasks.mine', 'Tugas Saya']];
+                    foreach ($role->types() as $type) {
+                        $links[] = ['schedule.index', $type->shortLabel(), ['type' => $type->value]];
+                    }
+                    $links[] = ['reports.index', 'Laporan'];
+                    if (auth()->user()->canManageSchedule()) {
+                        $links[] = ['audit.index', 'Audit Log'];
+                    }
+                    $links[] = ['keywords.index', 'Keyword'];
                 @endphp
                 @foreach ($links as $link)
                     @php

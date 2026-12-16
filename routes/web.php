@@ -23,7 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tugas-saya', [DashboardController::class, 'myTasks'])->name('tasks.mine');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/laporan/export', [ReportController::class, 'export'])->name('reports.export');
-    Route::get('/audit-log', [ReportController::class, 'audit'])->name('audit.index');
+    Route::middleware('role:admin,leader')->get('/audit-log', [ReportController::class, 'audit'])->name('audit.index');
 
     Route::post('/items/{item}/status', [ScheduleController::class, 'updateStatus'])->name('items.status');
     Route::post('/items/{item}/assets', [AssetController::class, 'store'])->name('assets.store');
@@ -40,17 +40,17 @@ Route::middleware('auth')->group(function () {
     Route::delete('/keyword/{keyword}', [KeywordController::class, 'destroy'])->name('keywords.destroy');
     Route::post('/keyword/generate-prompt', [KeywordController::class, 'generatePrompt'])->name('keywords.prompt');
 
+    // {type} routes are gated by contentType: the role must own that content stream.
     Route::prefix('{type}')
         ->whereIn('type', ['artikel', 'iklan', 'video'])
+        ->middleware('contentType')
         ->name('schedule.')
         ->group(function () {
             Route::get('/', [ScheduleController::class, 'index'])->name('index');
             Route::get('/tambah', [ScheduleController::class, 'create'])->name('create');
             Route::post('/', [ScheduleController::class, 'store'])->name('store');
-            Route::middleware('role:admin,leader')->group(function () {
-                Route::get('/{item}/edit', [ScheduleController::class, 'edit'])->name('edit');
-                Route::put('/{item}', [ScheduleController::class, 'update'])->name('update');
-                Route::delete('/{item}', [ScheduleController::class, 'destroy'])->name('destroy');
-            });
+            Route::get('/{item}/edit', [ScheduleController::class, 'edit'])->name('edit');
+            Route::put('/{item}', [ScheduleController::class, 'update'])->name('update');
+            Route::delete('/{item}', [ScheduleController::class, 'destroy'])->name('destroy');
         });
 });

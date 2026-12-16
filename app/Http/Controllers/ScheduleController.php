@@ -8,7 +8,7 @@ use App\Enums\VideoStage;
 use App\Enums\WorkflowStatus;
 use App\Models\ActivityLog;
 use App\Models\ContentItem;
-use App\Models\Keyword;
+use App\Support\Monitor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,10 +23,9 @@ class ScheduleController extends Controller
         $period = $request->string('periode', 'minggu')->toString();
         [$from, $to] = $this->periodBounds($request, $period);
 
-        $items = ContentItem::query()
+        $items = Monitor::visibleItems($request->user())
             ->type($contentType)
             ->between($from, $to)
-            ->when(! $request->user()->seesAllContent(), fn ($q) => $q->where('pic', $request->user()->name))
             ->when($request->filled('pic'), fn ($q) => $q->where('pic', $request->string('pic')))
             ->orderBy('scheduled_date')
             ->orderBy('id')
@@ -38,8 +37,8 @@ class ScheduleController extends Controller
             'from' => $from,
             'to' => $to,
             'period' => $period,
-            'pics' => ContentItem::query()->whereNotNull('pic')->distinct()->orderBy('pic')->pluck('pic'),
-            'summary' => \App\Support\Monitor::summarise($items),
+            'pics' => ContentItem::query()->type($contentType)->whereNotNull('pic')->distinct()->orderBy('pic')->pluck('pic'),
+            'summary' => Monitor::summarise($items),
         ]);
     }
 
@@ -48,7 +47,7 @@ class ScheduleController extends Controller
         return view('schedule.form', [
             'type' => ContentType::from($type),
             'item' => new ContentItem(['type' => $type, 'scheduled_date' => now()]),
-            'pics' => \App\Support\Monitor::assignableUsers(),
+            'pics' => Monitor::assignableUsers(ContentType::from($type)),
         ]);
     }
 
@@ -68,20 +67,20 @@ class ScheduleController extends Controller
         return redirect()->route('schedule.index', $type)->with('ok', 'Jadwal ditambahkan.');
     }
 
-    public function edit(string $type, ContentItem $item): View
+    public function edit(Request $request, string $type, ContentItem $item): View
     {
-        $this->ensureType($type, $item);
+        $this->ensureEditable($request, $type, $item);
 
         return view('schedule.form', [
             'type' => ContentType::from($type),
             'item' => $item,
-            'pics' => \App\Support\Monitor::assignableUsers(),
+            'pics' => Monitor::assignableUsers(ContentType::from($type)),
         ]);
     }
 
     public function update(Request $request, string $type, ContentItem $item): RedirectResponse
     {
-        $this->ensureType($type, $item);
+        $this->ensureEditable($request, $type, $item);
         $item->update($this->validated($request, ContentType::from($type)));
 
         if ($item->isComplete() && $item->completed_at === null) {
@@ -95,7 +94,7 @@ class ScheduleController extends Controller
 
     public function destroy(Request $request, string $type, ContentItem $item): RedirectResponse
     {
-        $this->ensureType($type, $item);
+        $this->ensureEditable($request, $type, $item);
         $item->delete();
 
         return redirect()->route('schedule.index', $type)->with('ok', 'Jadwal dihapus.');
@@ -109,7 +108,7 @@ class ScheduleController extends Controller
             'status' => ['required', Rule::enum(WorkflowStatus::class)],
         ]);
 
-        $this->authorizeItem($request, $item);
+        abort_unless($request->user()->canEditItem($item), 403);
 
         $column = $data['column'];
         $old = $item->statusFor($column);
@@ -183,14 +182,10 @@ class ScheduleController extends Controller
         };
     }
 
-    private function ensureType(string $type, ContentItem $item): void
+    /** The URL type, the row's own type and the role's stream must all agree. */
+    private function ensureEditable(Request $request, string $type, ContentItem $item): void
     {
         abort_unless($item->type->value === $type, 404);
-    }
-
-    private function authorizeItem(Request $request, ContentItem $item): void
-    {
-        $user = $request->user();
-        abort_unless($user->seesAllContent() || $item->pic === $user->name, 403);
+        abort_unless($request->user()->canEditItem($item), 403);
     }
 }

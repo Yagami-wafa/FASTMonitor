@@ -35,7 +35,7 @@
             </section>
         @empty
             <p class="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
-                Belum ada tugas yang di-assign ke kamu.
+            Belum ada tugas pada alur konten yang jadi tanggung jawabmu.
             </p>
         @endforelse
     </div>

@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Enums\ContentType;
+use App\Enums\Role;
 use App\Enums\WorkflowStatus;
 use App\Models\ContentItem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -105,23 +107,36 @@ class Monitor
         return $map;
     }
 
-    /** @return Collection<int, User> */
-    public static function assignableUsers(): Collection
+    /**
+     * Active accounts that may be assigned work, optionally narrowed to the
+     * roles that own one content stream.
+     *
+     * @return Collection<int, User>
+     */
+    public static function assignableUsers(?ContentType $type = null): Collection
     {
-        return User::query()->where('active', true)->orderBy('name')->get();
+        return User::query()
+            ->where('active', true)
+            ->when($type, fn ($q) => $q->whereIn('role', array_map(
+                fn (Role $role) => $role->value,
+                array_filter(Role::cases(), fn (Role $role) => in_array($type, $role->types(), true)),
+            )))
+            ->orderBy('name')
+            ->get();
     }
 
     /**
-     * Items a user may act on. Admins/leaders see everything, PICs only their own rows.
+     * Items a user may see. Managers see everything; a PIC only the content
+     * streams their role owns (PIC Konten owns all three).
      *
-     * @return \Illuminate\Database\Eloquent\Builder<ContentItem>
+     * @return Builder<ContentItem>
      */
     public static function visibleItems(User $user)
     {
         $query = ContentItem::query();
 
         if (! $user->seesAllContent()) {
-            $query->where('pic', $user->name);
+            $query->whereIn('type', array_map(fn (ContentType $type) => $type->value, $user->role->types()));
         }
 
         return $query;
